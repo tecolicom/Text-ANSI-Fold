@@ -551,9 +551,13 @@ sub fold {
 	    and ${^PREMATCH} ne '' and pwidth(${^PREMATCH}) > $head_width
 	    and (my $w = pwidth $+{runout}) <= $opt->{runout}) {
 
-	    $folded = ${^PREMATCH};
-	    $_ = join '', ${^MATCH}, @reset, $_;
-	    pop_reset() if $+{color};
+	    # The reset goes with the characters, and so do the colors just
+	    # before them.  Other colors are closed on this line and reopened.
+	    my($pre, $match, $color) = (${^PREMATCH}, ${^MATCH}, $+{color});
+	    my $n = () = $color =~ /$color_re/g;
+	    splice @color_stack, $n < @color_stack ? -$n : 0 if $n;
+	    $folded = $pre;
+	    $_ = join '', $match, splice(@reset), $_;
 	    $room += $w;
 	}
     }

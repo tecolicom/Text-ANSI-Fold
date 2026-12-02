@@ -173,6 +173,16 @@ sub right { (fold @_)[1] }
     }
     # the color covers the carried word only
     is(right("plain \e[31mtext\e[m. more", @opt), "\e[31mtext\e[m. more", "carried word: colored by itself");
+    # same for the characters carried by run-out
+    my @ro = (width => 6, linebreak => LINEBREAK_RUNOUT, runout => 4);
+    is( left("\e[31m赤い「\e[m青い", @ro), "\e[31m赤い\e[m",        "run-out: color is closed");
+    is(right("\e[31m赤い「\e[m青い", @ro), "\e[31m「\e[m青い",      "run-out: color goes on");
+    is( left("赤い\e[31m「\e[m青い", @ro), "赤い",                  "run-out: colored by itself (left)");
+    is(right("赤い\e[31m「\e[m青い", @ro), "\e[31m「\e[m青い",      "run-out: colored by itself (right)");
+    is( left("\e[1m赤い\e[31m「\e[m青い", @ro), "\e[1m赤い\e[m",    "run-out: colors nested (left)");
+    is(right("\e[1m赤い\e[31m「\e[m青い", @ro), "\e[1m\e[31m「\e[m青い", "run-out: colors nested (right)");
+    is( left("赤い\e[31m「赤い\e[m", @ro), "赤い",                  "run-out: color not closed yet (left)");
+    is(right("赤い\e[31m「赤い\e[m", @ro), "\e[31m「赤い\e[m",      "run-out: color not closed yet (right)");
     # the color ends before the carried word
     is( left("\e[31mcolor\e[m text. more", @opt), "\e[31mcolor\e[m ", "carried word: no color (left)");
     is(right("\e[31mcolor\e[m text. more", @opt), "text. more",        "carried word: no color (right)");
