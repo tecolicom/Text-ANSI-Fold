@@ -2,6 +2,14 @@ Revision history for Perl extension Text-ANSI-Fold
 
 {{$NEXT}}
 
+2.41 2026-12-02T14:42:29Z
+
+    - Text carried to the next line by boundary or run-out keeps its
+      color when the color ends just after it.  The color was not closed
+      on the line, and the carried text lost it: the last word of
+      "\e[4mcolored text\e[m." was not underlined when it was folded
+      there.  Folding positions are not changed.
+
 2.40 2026-11-24T08:02:03Z
 
     - DCS, SOS, PM and APC, the control strings of ECMA-48 other than
