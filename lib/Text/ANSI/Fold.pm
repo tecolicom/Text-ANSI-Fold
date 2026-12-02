@@ -532,7 +532,9 @@ sub fold {
 	if ($room + $l < $next and $l + pwidth($w2) <= $next
 	    and pwidth($lead) > $head_width) {
 	    $folded = $lead;
-	    $_ = $w1 . pop_reset() . $_;
+	    # The reset goes with the word.  Keep the color stack, so that
+	    # the color is closed on this line and reopened before the word.
+	    $_ = join '', $w1, splice(@reset), $_;
 	    $room += $l;
 	}
     }

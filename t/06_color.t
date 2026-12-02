@@ -161,4 +161,21 @@ sub right { (fold @_)[1] }
     is(left("ab\e[0:Kcdefgh", width => 4), "ab\e[0:Kcd\e[m", "colon: erase line");
 }
 
+{
+    # The color ends just at the width, and its last word is carried to
+    # the next line together with the text after it.
+    my @opt = (width => 10, boundary => 'space');
+    for my $reset ("\e[m", "\e[m\e[K") {
+	(my $name = $reset) =~ s/\e/ESC/g;
+	local $_ = "\e[31mcolor text${reset}. more";
+	is( left($_, @opt), "\e[31mcolor \e[m",            "carried word: color is closed ($name)");
+	is(right($_, @opt), "\e[31mtext${reset}. more",    "carried word: color goes on ($name)");
+    }
+    # the color covers the carried word only
+    is(right("plain \e[31mtext\e[m. more", @opt), "\e[31mtext\e[m. more", "carried word: colored by itself");
+    # the color ends before the carried word
+    is( left("\e[31mcolor\e[m text. more", @opt), "\e[31mcolor\e[m ", "carried word: no color (left)");
+    is(right("\e[31mcolor\e[m text. more", @opt), "text. more",        "carried word: no color (right)");
+}
+
 done_testing;
