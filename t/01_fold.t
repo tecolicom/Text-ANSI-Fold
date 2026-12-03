@@ -102,4 +102,26 @@ is(folded($_, 10, boundary => 'word'), "это по-", "boundary: word Cyrillic 
 $_ = "日本語、「文章」";
 is(folded($_, 10, boundary => 'space'), "日本語、「", "boundary: space CJK");
 
+# "space" takes anything but spaces and wide characters
+{
+    my @opt = (boundary => 'space');
+    is(folded("aaa bb\x{a0}cc", 8, @opt), "aaa ", "boundary: space NO-BREAK SPACE");
+    is(folded("aaa bb\x{202f}cc", 8, @opt), "aaa ", "boundary: space NARROW NO-BREAK SPACE");
+    is(folded("aaaa\x{200b}bbbb", 6, @opt), "aaaa\x{200b}", "boundary: space ZERO WIDTH SPACE");
+    is(folded("это «да»", 6, @opt), "это ", "boundary: space quotation marks");
+    is(folded("aaa b\x{2014}cc", 6, @opt), "aaa ", "boundary: space EM DASH");
+    is(folded("שלום עולם", 7, @opt), "שלום ", "boundary: space Hebrew");
+    is(folded("ab ｱｲｳｴｵ", 5, @opt), "ab ｱｲ", "boundary: space halfwidth kana");
+    is(folded("ab ＡＢＣ", 7, @opt), "ab ＡＢ", "boundary: space fullwidth Latin");
+}
+
+# combining characters are not separated from a wide character
+for my $boundary (qw(word space)) {
+    for my $mark ("\x{301}", "\x{FE0F}", "\x{E0100}") {
+	my $head = "日本葛$mark";
+	is(folded("${head}abcdef", 8, boundary => $boundary), $head,
+	   sprintf "boundary: %s U+%04X after a wide character", $boundary, ord $mark);
+    }
+}
+
 done_testing;

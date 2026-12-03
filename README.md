@@ -249,8 +249,9 @@ function as well as **new** and **configure** method.
     Option **boundary** takes `word` and `space` as a valid value.  These
     prohibit to fold a line in the middle of a word in Latin, Greek,
     Cyrillic and Hangul scripts.  Value `word` means a sequence of
-    alpha-numeric characters, and `space` takes all printable ASCII
-    characters other than space as well.
+    alpha-numeric characters, and `space` means a sequence of any
+    characters other than spaces, wide characters and halfwidth kana.
+    No-break spaces are part of the sequence.
 
     This operation takes place only when enough space will be provided to
     hold the word on next call with same width.

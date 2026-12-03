@@ -49,11 +49,11 @@ sub ansi_fold {
 ######################################################################
 
 # \p{Hangul} is Script_Extensions, which takes CJK punctuation as well
-our $alphanum_re = qr{ [_\d\p{Latin}\p{Greek}\p{Cyrillic}\p{sc=Hangul}] }x;
-our $nonspace_re = qr{ [\p{IsPrintableLatin}\p{Greek}\p{Cyrillic}\p{sc=Hangul}] }x;
-our $reset_re    = qr{ \e \[ [0;]* m }x;
-our $color_re    = qr{ \e \[ [\d:;]* m }x;
-our $erase_re    = qr{ \e \[ [\d:;]* K }x;
+our $alphanum_re    = qr{ [_\d\p{Latin}\p{Greek}\p{Cyrillic}\p{sc=Hangul}] }x;
+our $nonbreaking_re = qr{ \p{IsNonBreaking} }x;
+our $reset_re       = qr{ \e \[ [0;]* m }x;
+our $color_re       = qr{ \e \[ [\d:;]* m }x;
+our $erase_re       = qr{ \e \[ [\d:;]* K }x;
 
 # see ECMA-48 5.4 Control sequences
 my  $csi_start       = qr{ (?: \e\[ | \x9b ) }x;
@@ -86,11 +86,20 @@ use constant OSC8_RESET => "\e]8;;\e\\";
 
 sub pwidth { vwidth $_[0] =~ s/\X\cH{1,2}//gr =~ s/${ctrl_string_re}|${csi_re}//gr }
 
-sub IsPrintableLatin {
-    return <<"END";
-+utf8::ASCII
-+utf8::Latin
+# Characters between which a line is not folded with boundary => 'space'.
+# Comments are removed because perlunicode does not define them.
+sub IsNonBreaking {
+    return <<"END" =~ s/\h*#.*//gr;
++utf8::Any
 -utf8::White_Space
+-utf8::Cntrl
+-utf8::East_Asian_Width=Wide
+-utf8::East_Asian_Width=FullWidth
+-utf8::East_Asian_Width=HalfWidth      # halfwidth kana
+-200B                                  # ZERO WIDTH SPACE
++00A0                                  # NO-BREAK SPACE
++202F                                  # NARROW NO-BREAK SPACE
++utf8::Script=Hangul                   # wide, but separated by spaces
 END
 }
 
@@ -325,7 +334,7 @@ sub fold {
     ($width -= $opt->{margin}) > 0 or croak "margin too big";
 
     my $word_char_re =
-	    { word => $alphanum_re, space => $nonspace_re }
+	    { word => $alphanum_re, space => $nonbreaking_re }
 	    ->{$opt->{boundary} // ''};
 
     local $Text::VisualWidth::PP::EastAsian = $opt->{ambiguous} eq 'wide';
@@ -522,7 +531,8 @@ sub fold {
 	and my($lead, $w1) = $folded =~ m{
 		\A ## avoid CSI/OSC final char making a word
 		   ( (?: [^\e\x90\x98\x9b\x9d\x9e\x9f]* (?:${csi_re}|${ctrl_string_re})++ ) *+ .*? )
-		   ( (?: ${word_char_re} \cH ? ) + )
+		   ## do not separate combining characters from their base
+		   ( (?! [\p{M}\x{200c}\x{200d}] ) (?: ${word_char_re} \cH ? ) + )
 		\z }x
     ) {
 	## Break line before word only when enough space will be
@@ -1006,8 +1016,9 @@ and retunrs empty string for zero width.
 Option B<boundary> takes C<word> and C<space> as a valid value.  These
 prohibit to fold a line in the middle of a word in Latin, Greek,
 Cyrillic and Hangul scripts.  Value C<word> means a sequence of
-alpha-numeric characters, and C<space> takes all printable ASCII
-characters other than space as well.
+alpha-numeric characters, and C<space> means a sequence of any
+characters other than spaces, wide characters and halfwidth kana.
+No-break spaces are part of the sequence.
 
 This operation takes place only when enough space will be provided to
 hold the word on next call with same width.
