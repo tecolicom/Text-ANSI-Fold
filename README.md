@@ -247,9 +247,10 @@ function as well as **new** and **configure** method.
 - **boundary** => `word` | `space`
 
     Option **boundary** takes `word` and `space` as a valid value.  These
-    prohibit to fold a line in the middle of ASCII/Latin sequence.  Value
-    `word` means a sequence of alpha-numeric characters, and `space`
-    means simply non-space printables.
+    prohibit to fold a line in the middle of a word in Latin, Greek,
+    Cyrillic and Hangul scripts.  Value `word` means a sequence of
+    alpha-numeric characters, and `space` takes all printable ASCII
+    characters other than space as well.
 
     This operation takes place only when enough space will be provided to
     hold the word on next call with same width.

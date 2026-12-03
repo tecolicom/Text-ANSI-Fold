@@ -84,4 +84,22 @@ is(folded($_, 17), "__________aaa ", "config boundary: space 17");
 is(folded($_, 19), "__________aaa ", "config boundary: space 19");
 is(folded($_, 21), "__________aaa bbb/ccc", "config boundary: space 19");
 
+# "space" keeps words of the same scripts as "word" does
+for my $boundary (qw(word space)) {
+    my @opt = (boundary => $boundary);
+    $_ = "этих мягких";
+    is(folded($_,  8, @opt), "этих ", "boundary: $boundary Cyrillic");
+    is(folded($_, 11, @opt), "этих мягких", "boundary: $boundary Cyrillic fit");
+    $_ = "την ψυχή";
+    is(folded($_,  6, @opt), "την ", "boundary: $boundary Greek");
+    $_ = "세계 여러분";
+    is(folded($_,  8, @opt), "세계 ", "boundary: $boundary Hangul");
+}
+$_ = "это по-русски, да";
+is(folded($_, 10, boundary => 'space'), "это ", "boundary: space Cyrillic with punctuation");
+is(folded($_, 10, boundary => 'word'), "это по-", "boundary: word Cyrillic with punctuation");
+# no word boundary in Japanese text
+$_ = "日本語、「文章」";
+is(folded($_, 10, boundary => 'space'), "日本語、「", "boundary: space CJK");
+
 done_testing;

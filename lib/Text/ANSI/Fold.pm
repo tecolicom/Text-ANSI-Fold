@@ -50,7 +50,7 @@ sub ansi_fold {
 
 # \p{Hangul} is Script_Extensions, which takes CJK punctuation as well
 our $alphanum_re = qr{ [_\d\p{Latin}\p{Greek}\p{Cyrillic}\p{sc=Hangul}] }x;
-our $nonspace_re = qr{ \p{IsPrintableLatin} }x;
+our $nonspace_re = qr{ [\p{IsPrintableLatin}\p{Greek}\p{Cyrillic}\p{sc=Hangul}] }x;
 our $reset_re    = qr{ \e \[ [0;]* m }x;
 our $color_re    = qr{ \e \[ [\d:;]* m }x;
 our $erase_re    = qr{ \e \[ [\d:;]* K }x;
@@ -1004,9 +1004,10 @@ and retunrs empty string for zero width.
 =item B<boundary> => C<word> | C<space>
 
 Option B<boundary> takes C<word> and C<space> as a valid value.  These
-prohibit to fold a line in the middle of ASCII/Latin sequence.  Value
-C<word> means a sequence of alpha-numeric characters, and C<space>
-means simply non-space printables.
+prohibit to fold a line in the middle of a word in Latin, Greek,
+Cyrillic and Hangul scripts.  Value C<word> means a sequence of
+alpha-numeric characters, and C<space> takes all printable ASCII
+characters other than space as well.
 
 This operation takes place only when enough space will be provided to
 hold the word on next call with same width.
