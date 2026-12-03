@@ -37,7 +37,7 @@ our %EXPORT_TAGS = (
 	) ],
     );
 
-our @EXPORT_OK = ( qw(&ansi_fold),
+our @EXPORT_OK = ( qw(&ansi_fold &ansi_unfold),
 		   @{$EXPORT_TAGS{constants}},
 		   @{$EXPORT_TAGS{regex}},
     );
@@ -119,6 +119,35 @@ sub IsWideAmbiguousSpacing {
 +utf8::East_Asian_Width=Ambiguous
 -utf8::Nonspacing_Mark
 -utf8::Default_Ignorable_Code_Point
+END
+}
+
+# Characters written without spaces between words, for unfold.
+# utf8::Hangul is Script_Extensions, which takes CJK punctuation as well.
+sub IsConcatScript {
+    return <<"END" =~ s/\h*#.*//gr;
++utf8::East_Asian_Width=Wide
++utf8::East_Asian_Width=FullWidth
++utf8::East_Asian_Width=HalfWidth      # halfwidth kana
+-utf8::Script=Hangul
+END
+}
+
+# Those of them which have a space in themselves
+sub IsConcatPunctuation {
+    return <<"END" =~ s/\h*#.*//gr;
++utf8::Punctuation
++3000                                  # IDEOGRAPHIC SPACE
+&Text::ANSI::Fold::IsConcatScript
+END
+}
+
+# Symbols used as wide ones in Japanese text, such as HORIZONTAL ELLIPSIS
+sub IsAmbiguousSymbol {
+    return <<"END";
++utf8::Punctuation
++utf8::Symbol
+&utf8::East_Asian_Width=Ambiguous
 END
 }
 
@@ -695,6 +724,85 @@ sub _trim {
     $ret;
 }
 
+##
+## Join folded lines
+##
+## A line break is removed with the indent after it, and the string given
+## by _joint is put in its place.  A space at the end of the line is
+## taken as that of the original text, which the folding left there.  A
+## line break without text on both sides is left as it is.
+##
+sub ansi_unfold {
+    my($input, %opt) = @_; # string, or reference to a list of lines
+    my $newline     = delete $opt{newline}     // '\R';
+    my $interscript = delete $opt{interscript} // ' ';
+    croak "$_: invalid option for unfold" for sort keys %opt;
+    return $input if not defined $input;
+
+    my $text  = $input;
+    my $break = qr/$newline/;
+    if (ref $input eq 'ARRAY') {
+	# An element is a line, with or without a line break at the end
+	my @line = @$input;
+	$break = qr{$break|\R} if $newline ne q(\R);
+	/\n\z/ or /$break\z/ or $_ .= "\n" for @line[0 .. $#line - 1];
+	$text = join '', @line;
+    }
+
+    # A line break between ASCII characters is always turned into a space.
+    # ESC is excluded because of sequences.
+    if ($text !~ /[^\x00-\x1a\x1c-\x7f]/) {
+	$text =~ s/(?<=[^ \t\v])[ \t]*+$break[ \t]*+(?=[^ \t\v])/ /g;
+	return $text;
+    }
+
+    # Without sequences and combining marks, the characters to look at are
+    # right next to the line break and the spaces around it.  Looking back
+    # from the line break is much faster than the other way below, which
+    # looks for it from each character.
+    if ($text !~ /[\e\x80-\x9f\p{M}]/) {
+	# $^N is the last group, the character after the line break.  It has
+	# no fixed number, because the given pattern can have groups.
+	$text =~ s{
+	    (?<=([^ \t\v])) ([ \t]*+) $break [ \t]*+ (?=([^ \t\v]))
+	}{
+	    length $2 ? ' ' : _joint($1, $^N, $interscript)
+	}xge;
+	return $text;
+    }
+
+    my $seq   = qr/$csi_re|$ctrl_string_re/;
+    my $gap   = qr/(?:$seq|[ \t])*+/;
+    my $char  = qr/[^ \t\v\e\p{M}]/;
+    my $strip = sub { $_[0] =~ s{($seq)|[ \t]}{$1 // ''}ger };
+    $text =~ s{
+	(?: $seq (*SKIP)(*FAIL) )
+	|
+	($char) (\p{M}*+) ($gap) $break (?<indent>$gap) (?=($char))
+    }{
+	my($last, $mark, $before, $indent, $next) = ($1, $2, $3, $+{indent}, $^N);
+	my $stripped = $strip->($before);
+	my $joint = $stripped eq $before ? _joint($last, $next, $interscript) : ' ';
+	join '', $last, $mark, $stripped, $joint, $strip->($indent);
+    }xge;
+    $text;
+}
+
+##
+## The string between two characters joined by unfold.  After wide
+## punctuation, natural Japanese has priority over Korean.
+##
+sub _joint {
+    my($last, $next, $interscript) = @_;
+    return ''  if $last =~ /\p{IsConcatPunctuation}/;
+    return ' ' if "$last$next" =~ /\p{sc=Hangul}/;
+    return ''  if $next =~ /\p{IsConcatPunctuation}/;
+    my $concat = grep { /\p{IsConcatScript}/ } $last, $next;
+    return ' ' if $concat == 0;
+    return ''  if $concat == 2 or "$last$next" =~ /\p{IsAmbiguousSymbol}/;
+    $interscript;
+}
+
 ######################################################################
 # EXTERNAL METHODS
 
@@ -707,6 +815,12 @@ sub text :lvalue {
     	$obj->{text} = shift;
 	$obj;
     }
+}
+
+sub unfold {
+    my $obj = shift;
+    $obj->{text} = ansi_unfold($obj->{text}, @_);
+    $obj;
 }
 
 sub retrieve {
@@ -776,6 +890,9 @@ Version 2.42
 
     use Text::ANSI::Fold qw(ansi_fold);
     ($folded, $remain) = ansi_fold($text, $width, [ option ]);
+
+    use Text::ANSI::Fold qw(ansi_unfold);
+    $joined = ansi_unfold($text);
 
     use Text::ANSI::Fold;
     my $f = Text::ANSI::Fold->new(width => 80, boundary => 'word');
@@ -853,6 +970,80 @@ width.
 This function returns at least one character in any situation.  If you
 provide Asian wide string and just one column as width, it trims off
 the first wide character even if it does not fit to given width.
+
+=head2 B<ansi_unfold>
+
+Use exported B<ansi_unfold> function to join the lines of a paragraph
+before folding it to another width.
+
+    $joined = ansi_unfold($text);
+    $joined = ansi_unfold(\@lines);
+
+Give a string, or a reference to a list of lines.  In a list, each
+element is a line, whether it has a newline at the end or not, and an
+empty element is an empty line.  The result is a string, which has a
+newline at the end only if the last element has it.
+
+Line breaks are turned into a space, but they are removed in the
+following places, because Japanese and Chinese are written without
+spaces between words.
+
+=over 4
+
+=item *
+
+Between Japanese or Chinese characters, including halfwidth kana.
+
+=item *
+
+Before and after their punctuation such as C<。> and C<「>.
+
+=item *
+
+Between them and a symbol of ambiguous width such as C<…> and C<→>.
+
+=back
+
+Korean is written with spaces, and a line break next to Hangul is
+turned into a space, except after the punctuation above.
+
+The spaces and tabs at the beginning of the next line are taken as an
+indent, and removed.  Those at the end of a line are taken as a space
+of the original text, and turned into a single space.  IDEOGRAPHIC
+SPACE (U+3000) is treated as a character.
+
+ANSI sequences around a line break are kept.  A line break without
+text on both sides is left as it is, so the text can have empty lines
+between paragraphs, and a newline at the end.
+
+These parameters can be given:
+
+=over 7
+
+=item B<interscript> => I<string>
+
+Put I<string> in place of a line break between Japanese or Chinese
+characters and Western characters or numerals.  The default is a
+space.  Give an empty string for a text written without a space there.
+
+    $joined = ansi_unfold($text, interscript => '');
+
+This is the inter-script spacing of CSS, and C<\xkanjiskip> of pTeX.
+Only line breaks are concerned: spaces in a line are neither added nor
+removed.
+
+=item B<newline> => I<pattern>
+
+Give the pattern of a line break.  The default is C<qr/\R/>.
+
+    $joined = ansi_unfold($text, newline => qr/\r/);
+
+=back
+
+The result is not always the same as the text before folding.  A word
+divided at a symbol, such as C<and/or> after C</>, gets a space there,
+because it looks the same as two words.  Fold with C<< boundary =>
+'space' >> not to divide it.
 
 =head2 B<configure>
 
@@ -957,6 +1148,15 @@ C<text> parameter.  Next program just works.
         print join "\n",
             Text::ANSI::Fold->new(width => 40, text => $_)->chops;
     }
+
+=head2 B<unfold>
+
+Method C<unfold> joins the lines of the string in the object, in the
+same way as C<ansi_unfold>, and returns the object.  It takes the same
+parameters.  Unlike C<fold>, it does not take a string.  Use C<ansi_unfold>
+for that.
+
+    print join "\n", $obj->text($paragraph)->unfold->chops;
 
 =head2 B<chops> with multiple width
 
