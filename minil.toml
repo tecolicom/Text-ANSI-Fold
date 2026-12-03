@@ -7,3 +7,6 @@ module_maker = "ModuleBuildTiny"
 [release]
 branch = "master"
 
+
+[FileGatherer]
+exclude_match = [ '^\.superpowers/' ]
