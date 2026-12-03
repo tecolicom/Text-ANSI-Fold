@@ -2,6 +2,18 @@ Revision history for Perl extension Text-ANSI-Fold
 
 {{$NEXT}}
 
+2.42 2026-12-03T01:22:12Z
+
+    - boundary => 'space' takes any characters other than spaces, wide
+      characters and halfwidth kana as those of a word, instead of only
+      ASCII and Latin.  Words in Cyrillic, Greek, Hangul and other
+      scripts are not divided, nor are they at no-break spaces and
+      punctuation such as quotation marks and dashes.  Fullwidth Latin
+      letters are folded like other Japanese characters.
+    - Combining characters and variation selectors are not separated
+      from the wide character before them, when the word after them is
+      carried to the next line by boundary.
+
 2.41 2026-12-02T14:42:29Z
 
     - Text carried to the next line by boundary or run-out keeps its

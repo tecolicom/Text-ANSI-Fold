@@ -4,7 +4,7 @@ use v5.14;
 use warnings;
 use utf8;
 
-our $VERSION = "2.41";
+our $VERSION = "2.42";
 
 use Data::Dumper;
 {
@@ -770,7 +770,7 @@ Text::ANSI::Fold - Text folding library supporting ANSI terminal sequence and As
 
 =head1 VERSION
 
-Version 2.41
+Version 2.42
 
 =head1 SYNOPSIS
 
