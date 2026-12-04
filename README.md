@@ -136,6 +136,8 @@ These parameters can be given:
 
         $joined = ansi_unfold($text, interscript => '');
 
+    It can be set by ["configure"](#configure) as well.
+
     This is the inter-script spacing of CSS, and `\xkanjiskip` of pTeX.
     Only line breaks are concerned: spaces in a line are neither added nor
     removed.
@@ -505,6 +507,14 @@ function as well as **new** and **configure** method.
         squiggle     => "\N{RIGHTWARDS SQUIGGLE ARROW}",
         harpoon      => "\N{RIGHTWARDS HARPOON WITH BARB UPWARDS}",
         cuneiform    => "\N{CUNEIFORM SIGN TAB}",
+
+- **interscript** => _string_
+
+    This is not for folding, but the default of the same parameter of
+    ["ansi\_unfold"](#ansi_unfold) and ["unfold"](#unfold).
+
+        Text::ANSI::Fold->configure(interscript => '');
+        $joined = ansi_unfold($text);
 
 # EXAMPLE
 

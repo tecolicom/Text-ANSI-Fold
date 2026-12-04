@@ -137,6 +137,23 @@ subtest 'interscript' => sub {
     is(Text::ANSI::Fold->new->text("文章\nPerl")->unfold(interscript => '')->text, "文章Perl", 'method');
 };
 
+subtest 'interscript by configure' => sub {
+    my $text = "文章\nPerl";
+    my $fold = Text::ANSI::Fold->new(interscript => '');
+    is $fold->text($text)->unfold->text, "文章Perl", 'new';
+    is $fold->text($text)->unfold(interscript => '-')->text, "文章-Perl", 'parameter of unfold';
+    is $fold->text($text)->unfold(interscript => undef)->text, "文章Perl", 'undef is that of the object';
+    is $fold->configure(interscript => '+')->text($text)->unfold->text, "文章+Perl", 'configure of the object';
+    is ansi_unfold($text), "文章 Perl", 'function is not affected';
+
+    Text::ANSI::Fold->configure(interscript => '');
+    is ansi_unfold($text), "文章Perl", 'configure of the class';
+    is ansi_unfold($text, interscript => ' '), "文章 Perl", 'parameter of ansi_unfold';
+    is(Text::ANSI::Fold->new->text($text)->unfold->text, "文章 Perl", 'new object is not affected');
+    Text::ANSI::Fold->configure(interscript => ' ');
+    is ansi_unfold($text), "文章 Perl", 'restored';
+};
+
 subtest 'newline' => sub {
     is ansi_unfold("文\r章\ra\rb\n", newline => qr/\r/), "文章 a b\n", 'CR';
     is ansi_unfold("文\r\r章\r\ra",  newline => qr/\r+/), "文章 a", 'CRs';

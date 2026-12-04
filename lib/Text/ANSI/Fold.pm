@@ -237,6 +237,7 @@ my @default = (
     splitwide => 0,
     lefthalf  => "\N{NO-BREAK SPACE}",
     righthalf => "\N{NO-BREAK SPACE}",
+    interscript => ' ',
     );
 
 sub new {
@@ -729,7 +730,7 @@ sub _trim {
 sub ansi_unfold {
     my($input, %opt) = @_; # string, or reference to a list of lines
     my $newline     = delete $opt{newline}     // '\R';
-    my $interscript = delete $opt{interscript} // ' ';
+    my $interscript = delete $opt{interscript} // configure()->{interscript};
     croak "$_: invalid option for unfold" for sort keys %opt;
     return $input if not defined $input;
 
@@ -813,8 +814,9 @@ sub text :lvalue {
 }
 
 sub unfold {
-    my $obj = shift;
-    $obj->{text} = ansi_unfold($obj->{text}, @_);
+    my($obj, %opt) = @_;
+    $opt{interscript} //= $obj->{interscript};
+    $obj->{text} = ansi_unfold($obj->{text}, %opt);
     $obj;
 }
 
@@ -1023,6 +1025,8 @@ The default is a space.  Give an empty string for a text written
 without a space there.
 
     $joined = ansi_unfold($text, interscript => '');
+
+It can be set by L</configure> as well.
 
 This is the inter-script spacing of CSS, and C<\xkanjiskip> of pTeX.
 Only line breaks are concerned: spaces in a line are neither added nor
@@ -1404,6 +1408,14 @@ tabspace.
     squiggle     => "\N{RIGHTWARDS SQUIGGLE ARROW}",
     harpoon      => "\N{RIGHTWARDS HARPOON WITH BARB UPWARDS}",
     cuneiform    => "\N{CUNEIFORM SIGN TAB}",
+
+=item B<interscript> => I<string>
+
+This is not for folding, but the default of the same parameter of
+L</ansi_unfold> and L</unfold>.
+
+    Text::ANSI::Fold->configure(interscript => '');
+    $joined = ansi_unfold($text);
 
 =back
 
