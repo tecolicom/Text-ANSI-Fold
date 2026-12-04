@@ -111,7 +111,7 @@ spaces between words.
 
 - Between Japanese or Chinese characters, including halfwidth kana.
 - Before and after their punctuation such as `。` and `「`.
-- Between them and a symbol of ambiguous width such as `…` and `→`.
+- Between them and an ellipsis, `…` or `‥`.
 
 Korean is written with spaces, and a line break next to Hangul is
 turned into a space, except after the punctuation above.
@@ -130,8 +130,9 @@ These parameters can be given:
 - **interscript** => _string_
 
     Put _string_ in place of a line break between Japanese or Chinese
-    characters and Western characters or numerals.  The default is a
-    space.  Give an empty string for a text written without a space there.
+    characters and others, such as Western characters, numerals and `→`.
+    The default is a space.  Give an empty string for a text written
+    without a space there.
 
         $joined = ansi_unfold($text, interscript => '');
 

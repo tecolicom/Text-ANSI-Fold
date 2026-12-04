@@ -41,12 +41,20 @@ test 'wide punctuation',
     "ｱｲｳ｡\nPerl"         => "ｱｲｳ｡Perl",
     "word.\nword"        => "word. word";
 
-test 'symbols of ambiguous width',
+test 'ellipsis',
     "そして\n…"          => "そして…",
     "…\nそして"          => "…そして",
-    "文字\n→"            => "文字→",
+    "そして‥\n続き"      => "そして‥続き",
     "word\n…"            => "word …",
     "…\nword"            => "… word";
+
+test 'other symbols are treated as Western characters',
+    "文字 →\n文字"       => "文字 → 文字",
+    "文字\n→ 文字"       => "文字 → 文字",
+    "文字 —\n文字"       => "文字 — 文字",
+    "3 ×\n三"            => "3 × 三",
+    "文字\n= 文字"       => "文字 = 文字",
+    "文字＝\n文字"       => "文字＝文字";
 
 test 'Hangul',
     "한글\n한글"         => "한글 한글",

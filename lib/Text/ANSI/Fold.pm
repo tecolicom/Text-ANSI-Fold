@@ -142,14 +142,8 @@ sub IsConcatPunctuation {
 END
 }
 
-# Symbols used as wide ones in Japanese text, such as HORIZONTAL ELLIPSIS
-sub IsAmbiguousSymbol {
-    return <<"END";
-+utf8::Punctuation
-+utf8::Symbol
-&utf8::East_Asian_Width=Ambiguous
-END
-}
+# Other symbols written without spaces next to them
+our $CONCAT_SYMBOLS = "\N{U+2025}\N{U+2026}"; # ‥ …
 
 sub _startWideSpacing {
     # look at $_
@@ -790,7 +784,8 @@ sub ansi_unfold {
 
 ##
 ## The string between two characters joined by unfold.  After wide
-## punctuation, natural Japanese has priority over Korean.
+## punctuation, natural Japanese has priority over Korean.  Ellipsis is
+## used in Western text too, and is not wide punctuation.
 ##
 sub _joint {
     my($last, $next, $interscript) = @_;
@@ -799,7 +794,7 @@ sub _joint {
     return ''  if $next =~ /\p{IsConcatPunctuation}/;
     my $concat = grep { /\p{IsConcatScript}/ } $last, $next;
     return ' ' if $concat == 0;
-    return ''  if $concat == 2 or "$last$next" =~ /\p{IsAmbiguousSymbol}/;
+    return ''  if $concat == 2 or grep { index($CONCAT_SYMBOLS, $_) >= 0 } $last, $next;
     $interscript;
 }
 
@@ -1000,7 +995,7 @@ Before and after their punctuation such as C<。> and C<「>.
 
 =item *
 
-Between them and a symbol of ambiguous width such as C<…> and C<→>.
+Between them and an ellipsis, C<…> or C<‥>.
 
 =back
 
@@ -1023,8 +1018,9 @@ These parameters can be given:
 =item B<interscript> => I<string>
 
 Put I<string> in place of a line break between Japanese or Chinese
-characters and Western characters or numerals.  The default is a
-space.  Give an empty string for a text written without a space there.
+characters and others, such as Western characters, numerals and C<→>.
+The default is a space.  Give an empty string for a text written
+without a space there.
 
     $joined = ansi_unfold($text, interscript => '');
 
