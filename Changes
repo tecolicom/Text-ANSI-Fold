@@ -2,6 +2,14 @@ Revision history for Perl extension Text-ANSI-Fold
 
 {{$NEXT}}
 
+2.43 2026-12-04T03:01:05Z
+
+    - Add function ansi_unfold and method unfold, which join the lines of a
+      paragraph before folding it to another width.  Line breaks are turned
+      into a space, or removed between Japanese or Chinese characters and
+      around their punctuation.  Parameter interscript gives the string
+      between them and Western characters.
+
 2.42 2026-12-03T01:22:12Z
 
     - boundary => 'space' takes any characters other than spaces, wide
