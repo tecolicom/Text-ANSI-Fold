@@ -2,6 +2,15 @@ Revision history for Perl extension Text-ANSI-Fold
 
 {{$NEXT}}
 
+2.44 2026-12-05T13:48:30Z
+
+    - ansi_unfold and method unfold treat symbols such as → and — in the
+      same way as Western characters, and put interscript between them and
+      Japanese or Chinese characters, because they are often written with
+      spaces.  Only … and ‥ are joined without it.
+
+    - Parameter interscript can be set by new and configure.
+
 2.43 2026-12-04T03:01:05Z
 
     - Add function ansi_unfold and method unfold, which join the lines of a
