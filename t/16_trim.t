@@ -59,4 +59,24 @@ while (length(my $l = $fold->retrieve)) { push @lines, $l }
 is_deeply(\@lines, [ "aaaa bbbbb", "cccc ddddd", "eeee" ], "retrieve")
     or diag explain \@lines;
 
+# a line of spaces only becomes empty, and the text goes on after it
+for my $test (
+    [ [ "aaaa", "bbbb", "", "cccc", "dddd" ],
+      "aaaa bbbb        cccc dddd", width => 4, runin => 4 ],
+    [ [ "", "", "hello" ],	# two more spaces run in on the first line
+      ' ' x 10 . "hello", width => [ 4, 4, 10 ] ],
+    [ [ "", "", "  he", "llo" ],
+      ' ' x 10 . "hello", width => 4, linebreak => LINEBREAK_NONE ],
+    ) {
+    my($expect, $text, %opt) = @$test;
+    my $f = Text::ANSI::Fold->new(
+	boundary => 'word', linebreak => LINEBREAK_ALL, trim => 1,
+	%opt, text => $text);
+    my @got = $f->chops(length => \my @length);
+    is_deeply(\@got, $expect, "chops: spaces only: $text") or diag explain \@got;
+    is(scalar @length, scalar @got, "and their lengths");
+}
+is_deeply([ Text::ANSI::Fold->new(width => 4, trim => 1, text => '')->chops ],
+	  [], "chops: empty text");
+
 done_testing;

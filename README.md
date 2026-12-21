@@ -240,6 +240,14 @@ empty string if nothing remained.
         print "\n" if $folded !~ /\n\z/;
     }
 
+With **trim**, a line of spaces becomes empty while there is text after
+it.  Use `text` to see if the text remains:
+
+    while (defined $obj->text) {
+        my $folded = $obj->retrieve;
+        ...
+    }
+
 ## **chops**
 
 Method `chops` returns chopped string list.  Because the `text`

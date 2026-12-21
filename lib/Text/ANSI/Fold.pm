@@ -547,10 +547,13 @@ sub fold {
 	}
     }
 
+    ## A line which ends with a newline is not folded there, and nothing
+    ## is moved over it: see the conditions on $eol below.
+
     ##
     ## --boundary=word
     ##
-    if ($word_char_re
+    if ($word_char_re and $eol eq ''
 	and my($w2) = /\A( (?: ${word_char_re} \cH ? ) + )/x
 	and my($lead, $w1) = $folded =~ m{
 		\A ## avoid CSI/OSC final char making a word
@@ -576,7 +579,7 @@ sub fold {
     ##
     ## RUN-OUT
     ##
-    if ($_ ne '' and $opt->do_runout) {
+    if ($_ ne '' and $eol eq '' and $opt->do_runout) {
 	if ($folded =~ m{ (?<color>  (?! ${reset_re}) ${color_re}*+ )
 			  (?<runout>
 			    (?: ($prohibition_re{end}) (?: \cH{1,2} \g{-1})* )+
@@ -603,7 +606,7 @@ sub fold {
     ##
     ## RUN-IN
     ##
-    if ($opt->do_runin and not $split) {
+    if ($opt->do_runin and $eol eq '' and not $split) {
 	my @runin;
 	my $m = $opt->{runin};
 	while ($m > 0 and
@@ -836,6 +839,15 @@ sub _retrieve {
     ($folded, $width);
 }
 
+# The next line and its width, or nothing at the end of the text.  An
+# empty line is not the end when there is text after it: trim makes a
+# line of spaces empty.
+sub _chop {
+    my($obj, $width) = @_;
+    my($folded, $l) = $obj->_retrieve(width => $width);
+    $folded ne '' || defined $obj->{text} ? ($folded, $l) : ();
+}
+
 sub chops {
     my $obj = shift;
     my %opt = @_;
@@ -849,7 +861,7 @@ sub chops {
 		push @chops, '';
 		push @length, 0;
 	    }
-	    elsif ((my($chop, $l) = $obj->_retrieve(width => $w))[0] ne '') {
+	    elsif (my($chop, $l) = $obj->_chop($w)) {
 		push @chops, $chop;
 		push @length, $l;
 	    }
@@ -859,7 +871,7 @@ sub chops {
 	}
     }
     else {
-	while ((my($chop, $l) = $obj->_retrieve(width => $width))[0] ne '') {
+	while (my($chop, $l) = $obj->_chop($width)) {
 	    push @chops, $chop;
 	    push @length, $l;
 	}
@@ -1130,6 +1142,14 @@ empty string if nothing remained.
     while ((my $folded = $obj->retrieve) ne '') {
         print $folded;
         print "\n" if $folded !~ /\n\z/;
+    }
+
+With B<trim>, a line of spaces becomes empty while there is text after
+it.  Use C<text> to see if the text remains:
+
+    while (defined $obj->text) {
+        my $folded = $obj->retrieve;
+        ...
     }
 
 =head2 B<chops>
