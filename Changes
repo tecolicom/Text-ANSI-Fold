@@ -2,6 +2,19 @@ Revision history for Perl extension Text-ANSI-Fold
 
 {{$NEXT}}
 
+2.45 2026-12-21T10:42:35Z
+
+    - Fix chops with trim, which lost the rest of the text after a line of
+      spaces only.  Such a line is now an empty string.
+
+    - Fix fold not to move characters over a newline.  With boundary and
+      run-out, the end of a line was moved to the next line, and with
+      run-in, the beginning of the next line to the line before.
+      Run-out does not move characters before a form feed, either.
+
+    - Fix chops with prefix, which died with "no progress" when the text
+      has a form feed in the middle.
+
 2.44 2026-12-05T13:48:30Z
 
     - ansi_unfold and method unfold treat symbols such as → and — in the
