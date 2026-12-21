@@ -395,10 +395,11 @@ sub fold {
 	# form feed
 	# It is at the beginning when no text is before it: sequences
 	# such as colors do not count, or a form feed in a color would
-	# stay in the rest forever.
+	# stay in the rest forever.  Neither does the prefix.
 	if (m/\A(\f+)/p) {
 	    my($ff, $post) = ($1, ${^POSTMATCH});
-	    last if $folded =~ s/(?:${csi_re}|${ctrl_string_re}|\f)//gr ne '';
+	    my $head = $head_width ? $opt->{prefix} : '';
+	    last if $folded =~ s/\A\Q$head\E//r =~ s/(?:${csi_re}|${ctrl_string_re}|\f)//gr ne '';
 	    ($folded, $_) = ($folded . $ff, $post);
 	    next;
 	}
@@ -579,7 +580,8 @@ sub fold {
     ##
     ## RUN-OUT
     ##
-    if ($_ ne '' and $eol eq '' and $opt->do_runout) {
+    ## A line which ends before a form feed is not folded there, either.
+    if ($_ ne '' and $eol eq '' and not /\A\f/ and $opt->do_runout) {
 	if ($folded =~ m{ (?<color>  (?! ${reset_re}) ${color_re}*+ )
 			  (?<runout>
 			    (?: ($prohibition_re{end}) (?: \cH{1,2} \g{-1})* )+

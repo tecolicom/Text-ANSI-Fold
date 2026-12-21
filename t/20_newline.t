@@ -37,4 +37,23 @@ is_deeply([ Text::ANSI::Fold->new(width => 3, @word, @all)->fold("abc\n)def") ],
 is_deeply([ Text::ANSI::Fold->new(width => 20, @word)->fold("ab \e[31mword\nabc\e[m") ],
 	  [ "ab \e[31mword\e[m\n", "\e[31mabc\e[m", 7 ], "color over the newline");
 
+# a line also ends before a form feed, which is left in the rest
+for my $test (
+    [ "word boundary", "ab word", "\fabc def", @word ],
+    [ "space boundary", "ab word", "\fabc def", boundary => 'space' ],
+    [ "run-out", "ab「", "\fabc", @all ],
+    [ "run-out with reset", "ab\e[31m「\e[m", "\fabc", @all ],
+    [ "run-in", "abc", "\f)def", @all ],
+    ) {
+    my($label, $line, $rest, @opt) = @$test;
+    my($folded, $remain) =
+	Text::ANSI::Fold->new(width => 20, @opt)->fold("$line$rest");
+    is($folded, $line, "$label: 0C");
+    is($remain, $rest, "$label: 0C: rest");
+}
+
+# the prefix is not text before the form feed
+is_deeply([ Text::ANSI::Fold->new(width => 10, prefix => '> ', text => "abc\fdef")->chops ],
+	  [ "abc", "> \fdef" ], "form feed after the prefix");
+
 done_testing;
