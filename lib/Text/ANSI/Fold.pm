@@ -145,6 +145,14 @@ END
 # Other symbols written without spaces next to them
 our $CONCAT_SYMBOLS = "\N{U+2025}\N{U+2026}"; # ‥ …
 
+# what to do with a wide character torn at the folding point
+sub _tornwide {
+    my $obj = shift;
+    my $torn = $obj->{tornwide} // ($obj->{splitwide} ? 'split' : 'right');
+    $torn =~ /\A(?:left|right|split)\z/ or croak "$torn: invalid tornwide";
+    $torn;
+}
+
 sub _startWideSpacing {
     # look at $_
     if ($Text::VisualWidth::PP::EastAsian) {
@@ -234,6 +242,7 @@ my @default = (
     tabhead   => ' ',
     tabspace  => ' ',
     discard   => {},
+    tornwide  => undef,
     splitwide => 0,
     lefthalf  => "\N{NO-BREAK SPACE}",
     righthalf => "\N{NO-BREAK SPACE}",
@@ -375,6 +384,7 @@ sub fold {
     my $eol = '';
     my $room = $width;
     my $split = 0;
+    my $torn = $opt->_tornwide;
     @bg_stack = @color_stack = @reset = ();
     $osc8_link = undef;
     # a character with no special handling, and not overstruck
@@ -445,7 +455,7 @@ sub fold {
 	# sequences with no visible text after them stay on this line
 	last if $room < 1
 	    and not /\A(?:${csi_re}|${ctrl_string_re})*+(?:\z|\p{IsEOL})/;
-	if ($room < 2 and !$opt->{splitwide}) {
+	if ($room < 2 and $torn eq 'right') {
 	    last if $room != $head_room and &_startWideSpacing;
 	}
 
@@ -523,7 +533,15 @@ sub fold {
 		$room -= $w;
 		next;
 	    }
-	    if ($opt->{splitwide}) {
+	    if ($torn eq 'left') {
+		# the character over the folding point, not split
+		if ($w == $room - 1 && $b =~ s/\A(\X)//) {
+		    $a .= $1;
+		    $w += vwidth($1);
+		}
+		$split = 1 if $w > $room;
+	    }
+	    elsif ($torn eq 'split') {
 		if ($w == $room - 1 && $b =~ /\A\p{IsWideSpacing}/p) {
 		    $a .= $opt->{lefthalf};
 		    $b  = $opt->{righthalf} . ${^POSTMATCH};
@@ -537,7 +555,7 @@ sub fold {
 		    $split = 1;
 		}
 	    }
-	    if ($w > $room && $room != $head_room) {
+	    if ($w > $room && $room != $head_room && $torn ne 'left') {
 		$_ = $s . $_;
 		last;
 	    }
@@ -857,13 +875,30 @@ sub chops {
 
     my(@chops, @length);
 
+    # With tornwide => 'left', what a string has over its width is taken
+    # from the next one, so that the others are cut at their own places.
+    my $over = 0;
+    my $left = $obj->_tornwide eq 'left';
+    my $chop = sub {
+	my $w = shift;
+	if ($over > 0 and $w > 0) {
+	    my $rest = $w - $over;
+	    $over = $rest < 0 ? -$rest : 0;
+	    $w = $rest < 0 ? 0 : $rest;
+	    return ('', 0) if $w == 0 and defined $obj->{text};
+	}
+	my($chop, $l) = $obj->_chop($w) or return;
+	$over = $l - $w if $left and $w > 0 and $l > $w and $chop !~ /\n\z/;
+	($chop, $l);
+    };
+
     if (ref $width eq 'ARRAY') {
 	for my $w (@{$width}) {
 	    if ($w == 0) {
 		push @chops, '';
 		push @length, 0;
 	    }
-	    elsif (my($chop, $l) = $obj->_chop($w)) {
+	    elsif (my($chop, $l) = $chop->($w)) {
 		push @chops, $chop;
 		push @length, $l;
 	    }
@@ -873,7 +908,7 @@ sub chops {
 	}
     }
     else {
-	while (my($chop, $l) = $obj->_chop($width)) {
+	while (my($chop, $l) = $chop->($width)) {
 	    push @chops, $chop;
 	    push @length, $l;
 	}
@@ -1291,7 +1326,7 @@ If B<trim> option is given with true value, spaces at the end of a
 folded line are removed, including those brought there by the run-in
 operation, so that they do not make the line longer than the width.
 Only ASCII spaces are removed; other spaces, such as full-width spaces
-and the no-break space that B<splitwide> uses, are kept.  Default is 0.
+and the no-break space that C<< tornwide => 'split' >> uses, are kept.  Default is 0.
 
 Spaces at the end of the original line are left as they are, because
 the line is not folded there.  Colored spaces are also left, because
@@ -1357,19 +1392,52 @@ If margin is 0 (default), run-in may cause the result to exceed the
 specified width.  Set margin equal to or greater than runin value to
 ensure the result always fits within the specified width.
 
-=item B<splitwide> => I<bool>
+=item B<tornwide> => C<right> | C<left> | C<split>
+
+Specify what to do with a wide character torn between two strings, when
+only a half of it is within the width.
+
+=over 4
+
+=item C<right>
+
+It is put in the next string, and the string is narrower than the width
+by one.  This is the default.
+
+The width of 1 is an exception.  A wide character does not fit in the next
+string either, so it is taken whole, and the string is wider than the
+width by one.  Unlike C<left>, the B<chops> method does not take it from
+the width of the next string.
+
+=item C<left>
+
+It is taken whole, and the string is wider than the width by one.  The
+B<chops> method takes it from the width of the next string, so that the
+strings after it are cut at their own places.  This is for a text in
+columns, where a wide character may be half over the border:
+
+    my $fold = Text::ANSI::Fold->new(tornwide => 'left');
+    my @list = $fold->text("漢字）abc xyz")->chops(width => [ 5, 5, -1 ]);
+    # return ("漢字）", "abc ", "xyz")
+
+=item C<split>
+
+It is split into the left-half and right-half characters given by
+C<lefthalf> and C<righthalf>.
+
+=back
 
 =item B<lefthalf> => I<char>
 
 =item B<righthalf> => I<char>
 
-It is sometimes necessary to split a string at the middle of a wide
-character.  In such cases, the string is usually split before that
-point.  If this parameter is true, that wide character is split into
-left-half and right-half character.
+Specify the characters used by C<< tornwide => 'split' >>.  Their default
+value is both C<NON-BREAK SPACE>.
 
-The parameters C<lefthalf> and C<righthalf> specify the respective
-characters. Their default value is both C<NON-BREAK SPACE>.
+=item B<splitwide> => I<bool>
+
+If true, it is the same as C<< tornwide => 'split' >>.  It is not used when
+B<tornwide> is given.
 
 =item B<expand> => I<bool>
 

@@ -383,7 +383,7 @@ function as well as **new** and **configure** method.
     folded line are removed, including those brought there by the run-in
     operation, so that they do not make the line longer than the width.
     Only ASCII spaces are removed; other spaces, such as full-width spaces
-    and the no-break space that **splitwide** uses, are kept.  Default is 0.
+    and the no-break space that `tornwide => 'split'` uses, are kept.  Default is 0.
 
     Spaces at the end of the original line are left as they are, because
     the line is not folded there.  Colored spaces are also left, because
@@ -447,17 +447,47 @@ function as well as **new** and **configure** method.
     specified width.  Set margin equal to or greater than runin value to
     ensure the result always fits within the specified width.
 
-- **splitwide** => _bool_
+- **tornwide** => `right` | `left` | `split`
+
+    Specify what to do with a wide character torn between two strings, when
+    only a half of it is within the width.
+
+    - `right`
+
+        It is put in the next string, and the string is narrower than the width
+        by one.  This is the default.
+
+        The width of 1 is an exception.  A wide character does not fit in the next
+        string either, so it is taken whole, and the string is wider than the
+        width by one.  Unlike `left`, the **chops** method does not take it from
+        the width of the next string.
+
+    - `left`
+
+        It is taken whole, and the string is wider than the width by one.  The
+        **chops** method takes it from the width of the next string, so that the
+        strings after it are cut at their own places.  This is for a text in
+        columns, where a wide character may be half over the border:
+
+            my $fold = Text::ANSI::Fold->new(tornwide => 'left');
+            my @list = $fold->text("漢字）abc xyz")->chops(width => [ 5, 5, -1 ]);
+            # return ("漢字）", "abc ", "xyz")
+
+    - `split`
+
+        It is split into the left-half and right-half characters given by
+        `lefthalf` and `righthalf`.
+
 - **lefthalf** => _char_
 - **righthalf** => _char_
 
-    It is sometimes necessary to split a string at the middle of a wide
-    character.  In such cases, the string is usually split before that
-    point.  If this parameter is true, that wide character is split into
-    left-half and right-half character.
+    Specify the characters used by `tornwide => 'split'`.  Their default
+    value is both `NON-BREAK SPACE`.
 
-    The parameters `lefthalf` and `righthalf` specify the respective
-    characters. Their default value is both `NON-BREAK SPACE`.
+- **splitwide** => _bool_
+
+    If true, it is the same as `tornwide => 'split'`.  It is not used when
+    **tornwide** is given.
 
 - **expand** => _bool_
 - **tabstop** => _n_
