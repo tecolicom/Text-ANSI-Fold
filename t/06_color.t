@@ -188,4 +188,13 @@ sub right { (fold @_)[1] }
     is(right("\e[31mcolor\e[m text. more", @opt), "text. more",        "carried word: no color (right)");
 }
 
+{
+    # Only ASCII digits are the parameters of a sequence
+    unlike("\e[３m", qr/\A$Text::ANSI::Fold::color_re\z/, "color_re: full-width digit");
+    unlike("\e[３K", qr/\A$Text::ANSI::Fold::erase_re\z/, "erase_re: full-width digit");
+    my @opt = (width => 4, linebreak => LINEBREAK_NONE);
+    is( left("ab\e[３mcdefgh", @opt), "ab\e[",     "full-width digit is not a color (left)");
+    is(right("ab\e[３mcdefgh", @opt), "３mcdefgh", "full-width digit is not a color (right)");
+}
+
 done_testing;

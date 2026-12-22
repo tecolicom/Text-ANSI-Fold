@@ -52,8 +52,8 @@ sub ansi_fold {
 our $alphanum_re    = qr{ [_\d\p{Latin}\p{Greek}\p{Cyrillic}\p{sc=Hangul}] }x;
 our $nonbreaking_re = qr{ \p{IsNonBreaking} }x;
 our $reset_re       = qr{ \e \[ [0;]* m }x;
-our $color_re       = qr{ \e \[ [\d:;]* m }x;
-our $erase_re       = qr{ \e \[ [\d:;]* K }x;
+our $color_re       = qr{ \e \[ [\d:;]* m }xa;
+our $erase_re       = qr{ \e \[ [\d:;]* K }xa;
 
 # see ECMA-48 5.4 Control sequences
 my  $csi_start       = qr{ (?: \e\[ | \x9b ) }x;
