@@ -65,7 +65,7 @@
          "web" : "https://github.com/tecolicom/Text-ANSI-Fold"
       }
    },
-   "version" : "2.4501",
+   "version" : "2.46",
    "x_authority" : "cpan:UTASHIRO",
    "x_contributors" : [
       "Kazumasa Utashiro <kaz@utashiro.com>"

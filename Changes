@@ -2,6 +2,15 @@ Revision history for Perl extension Text-ANSI-Fold
 
 {{$NEXT}}
 
+2.46 2026-12-22T10:22:22Z
+
+    - Add the tornwide option, which tells what to do with a wide
+      character half over the folding point: right (put it in the next
+      string, the default), left (take it whole) or split (the same as
+      splitwide => 1).  With left, the chops method takes the extra width
+      from the next string, so that the strings after it are cut at their
+      own places.
+
 2.4501 2026-12-22T06:56:50Z
 
     - Take only ASCII digits as the parameters of color and erase
