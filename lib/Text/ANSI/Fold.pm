@@ -329,7 +329,7 @@ sub configure {
 
 my @color_stack;
 my @bg_stack;
-my $torn_over;	# fold took a wide character over the width (tornwide => 'left')
+my $over_width;	# how much the last fold was over the width, before run-in
 my @reset;
 my $osc8_link;
 sub put_reset { @reset = shift };
@@ -623,6 +623,7 @@ sub fold {
     $folded .= pop_reset() if @reset;
 
     $room += $opt->{margin};
+    $over_width = $room < 0 ? -$room : 0;
 
     ##
     ## RUN-IN
@@ -682,7 +683,6 @@ sub fold {
 	$_ = $s . $_;
     }
 
-    $torn_over = $split && $torn eq 'left';
     ($folded . $eol, $_, $width + $opt->{margin} - $room);
 }
 
@@ -891,7 +891,7 @@ sub chops {
 	    return ('', 0) if $w == 0 and defined $obj->{text};
 	}
 	my($chop, $l) = $obj->_chop($w) or return;
-	$over = $l - $w if $left and $torn_over and $w > 0 and $l > $w and $chop !~ /\n\z/;
+	$over = $over_width if $left and $w > 0 and $chop !~ /\n\z/;
 	($chop, $l);
     };
 

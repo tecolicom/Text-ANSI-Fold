@@ -30,6 +30,7 @@ is_deeply(chops("abc漢x", [ 4, 0, 1, -1 ]), [ "abc漢", "", "", "x" ], 'zero wi
 is_deeply(chops("漢字）", [ 5, 5, -1 ]), [ "漢字）" ], 'the end');
 is_deeply(chops("漢字漢字漢字", 5), [ "漢字漢", "字漢", "字" ], 'a single width');
 is_deeply(chops("漢a漢", 1), [ "漢", "", "a", "漢" ], 'width 1');
+is_deeply(chops("漢\cH漢abcd", [ 1, 3, -1 ]), [ "漢\cH漢", "ab", "cd" ], 'width 1, overstruck');
 is_deeply(chops("abc漢\nabcdef", 4), [ "abc漢\n", "abcd", "ef" ], 'not over a newline');
 {
     my @runin = (linebreak => LINEBREAK_ALL, runin => 2, runout => 2);
