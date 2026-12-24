@@ -329,6 +329,7 @@ sub configure {
 
 my @color_stack;
 my @bg_stack;
+my $torn_over;	# fold took a wide character over the width (tornwide => 'left')
 my @reset;
 my $osc8_link;
 sub put_reset { @reset = shift };
@@ -681,6 +682,7 @@ sub fold {
 	$_ = $s . $_;
     }
 
+    $torn_over = $split && $torn eq 'left';
     ($folded . $eol, $_, $width + $opt->{margin} - $room);
 }
 
@@ -875,8 +877,9 @@ sub chops {
 
     my(@chops, @length);
 
-    # With tornwide => 'left', what a string has over its width is taken
-    # from the next one, so that the others are cut at their own places.
+    # With tornwide => 'left', what a string has over its width by a
+    # wide character is taken from the next one, so that the others are
+    # cut at their own places.  What run-in puts over it is not.
     my $over = 0;
     my $left = $obj->_tornwide eq 'left';
     my $chop = sub {
@@ -888,7 +891,7 @@ sub chops {
 	    return ('', 0) if $w == 0 and defined $obj->{text};
 	}
 	my($chop, $l) = $obj->_chop($w) or return;
-	$over = $l - $w if $left and $w > 0 and $l > $w and $chop !~ /\n\z/;
+	$over = $l - $w if $left and $torn_over and $w > 0 and $l > $w and $chop !~ /\n\z/;
 	($chop, $l);
     };
 
@@ -1419,6 +1422,10 @@ columns, where a wide character may be half over the border:
     my $fold = Text::ANSI::Fold->new(tornwide => 'left');
     my @list = $fold->text("漢字）abc xyz")->chops(width => [ 5, 5, -1 ]);
     # return ("漢字）", "abc ", "xyz")
+
+What run-in puts over the width is not taken from the next string.
+The place of a cut depends on the text with run-in, so do not use it
+to cut a text in columns.
 
 =item C<split>
 

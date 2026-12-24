@@ -473,6 +473,10 @@ function as well as **new** and **configure** method.
             my @list = $fold->text("漢字）abc xyz")->chops(width => [ 5, 5, -1 ]);
             # return ("漢字）", "abc ", "xyz")
 
+        What run-in puts over the width is not taken from the next string.
+        The place of a cut depends on the text with run-in, so do not use it
+        to cut a text in columns.
+
     - `split`
 
         It is split into the left-half and right-half characters given by

@@ -32,6 +32,11 @@ is_deeply(chops("漢字漢字漢字", 5), [ "漢字漢", "字漢", "字" ], 'a s
 is_deeply(chops("漢a漢", 1), [ "漢", "", "a", "漢" ], 'width 1');
 is_deeply(chops("abc漢\nabcdef", 4), [ "abc漢\n", "abcd", "ef" ], 'not over a newline');
 {
+    my @runin = (linebreak => LINEBREAK_ALL, runin => 2, runout => 2);
+    is_deeply(chops("abcd。xyzw", [ 4, 4, -1 ], @runin), [ "abcd。", "xyzw" ], 'run-in is not taken from the next');
+    is_deeply(chops("abc漢xyzw", [ 4, 4, -1 ], @runin), [ "abc漢", "xyz", "w" ], 'a wide character is, with run-in');
+}
+{
     my $fold = Text::ANSI::Fold->new(tornwide => 'left', text => "漢字）abc xyz");
     $fold->chops(width => [ 5, 5, -1 ], length => \my @length);
     is_deeply(\@length, [ 6, 4, 3 ], 'length');
