@@ -330,7 +330,10 @@ function as well as **new** and **configure** method.
     Option **boundary** takes `word` and `space` as a valid value.  These
     prohibit to fold a line in the middle of a word in Latin, Greek,
     Cyrillic and Hangul scripts.  Value `word` means a sequence of
-    alpha-numeric characters, and `space` means a sequence of any
+    alpha-numeric characters, with a period between them (`3.1415`,
+    `foo.txt`), a comma or a colon between digits (`1,234`, `12:30`), and
+    an apostrophe between letters (`that's`), unless it is too long for a
+    line, and `space` means a sequence of any
     characters other than spaces, wide characters and halfwidth kana.
     No-break spaces are part of the sequence.
 

@@ -50,6 +50,12 @@ sub ansi_fold {
 
 # \p{Hangul} is Script_Extensions, which takes CJK punctuation as well
 our $alphanum_re    = qr{ [_\d\p{Latin}\p{Greek}\p{Cyrillic}\p{sc=Hangul}] }x;
+# Marks inside a word with boundary => 'word': 3.1415, foo.txt, 1,234,
+# 12:30, that's
+my  $mark_re        = qr{ [.,:'\x{2019}] }x;
+my  $infix_re       = qr{ (?<=$alphanum_re) \. (?=$alphanum_re)
+			| (?<=\d) [,:] (?=\d)
+			| (?<=(?!\d)$alphanum_re) ['\x{2019}] (?=(?!\d)$alphanum_re) }x;
 our $nonbreaking_re = qr{ \p{IsNonBreaking} }x;
 our $reset_re       = qr{ \e \[ [0;]* m }x;
 our $color_re       = qr{ \e \[ [\d:;]* m }xa;
@@ -295,6 +301,39 @@ my %prohibition_re = do {
     end  => chars_to_regex @prohibition{qw(end prefix)},
 };
 
+# A word at the head of the next string, and at the end of the folded one
+sub word_regex {
+    my($start, $next, $last) = @_;
+    {
+	next => qr/\A( (?: $next )+ )/x,
+	last => qr{
+		\A ## avoid CSI/OSC final char making a word
+		   ( (?: [^\e\x90\x98\x9b\x9d\x9e\x9f]* (?:${csi_re}|${ctrl_string_re})++ ) *+ .*? )
+		   ## do not separate combining characters from their base
+		   ( (?! [\p{M}\x{200c}\x{200d}] ) (?= $start ) (?: $last )+ )
+		\z }x,
+    };
+}
+
+# For each value of boundary, what to take as a word, in order; and the
+# first one of "word" with a mark at the folding point: at the head of the
+# next string, or at the end of the last one
+my(%word_re, %mark_re);
+{
+    my $word  = qr/ $alphanum_re \cH ? /x;
+    my $space = qr/ $nonbreaking_re \cH ? /x;
+    my $infix = qr/ $word | $infix_re /x;
+    %word_re = (
+	word  => [ word_regex($word,  $infix, $infix),
+		   word_regex($word,  $word,  $word) ],
+	space => [ word_regex($space, $space, $space) ],
+    );
+    %mark_re = (
+	next  => word_regex($word, qr/ $infix | \A $mark_re /x, $infix),
+	last  => word_regex($word, $infix, qr/ $infix | $mark_re \z /x),
+    );
+}
+
 sub configure {
     my $obj = shift;
     if (not ref $obj) {
@@ -366,10 +405,6 @@ sub fold {
     my $unlimited = $width < 0;
     $width = MAX_INT if $unlimited;
     ($width -= $opt->{margin}) > 0 or croak "margin too big";
-
-    my $word_char_re =
-	    { word => $alphanum_re, space => $nonbreaking_re }
-	    ->{$opt->{boundary} // ''};
 
     local $Text::VisualWidth::PP::EastAsian = $opt->{ambiguous} eq 'wide';
 
@@ -573,15 +608,23 @@ sub fold {
     ##
     ## --boundary=word
     ##
-    if ($word_char_re and $eol eq ''
-	and my($w2) = /\A( (?: ${word_char_re} \cH ? ) + )/x
-	and my($lead, $w1) = $folded =~ m{
-		\A ## avoid CSI/OSC final char making a word
-		   ( (?: [^\e\x90\x98\x9b\x9d\x9e\x9f]* (?:${csi_re}|${ctrl_string_re})++ ) *+ .*? )
-		   ## do not separate combining characters from their base
-		   ( (?! [\p{M}\x{200c}\x{200d}] ) (?: ${word_char_re} \cH ? ) + )
-		\z }x
-    ) {
+    ## First with the marks inside a word, and without them when the word
+    ## is too long for a line.
+    ##
+    my @word = $eol ne '' ? () : @{ $word_re{$opt->{boundary} // ''} // [] };
+    if (@word > 1) {
+	# A mark at the folding point has the character on its other side
+	# in the other string.
+	if (/\A$mark_re/ and (substr($folded, -1) . substr($_, 0, 2)) =~ $infix_re) {
+	    $word[0] = $mark_re{next};
+	}
+	elsif ($folded =~ /$mark_re\z/ and (substr($folded, -2) . substr($_, 0, 1)) =~ $infix_re) {
+	    $word[0] = $mark_re{last};
+	}
+    }
+    for my $word (@word) {
+	my($w2) = /$word->{next}/ or last;
+	my($lead, $w1) = $folded =~ /$word->{last}/ or next;
 	## Break line before word only when enough space will be
 	## provided for the word in the next turn.
 	my $l = pwidth($w1);
@@ -593,6 +636,7 @@ sub fold {
 	    # the color is closed on this line and reopened before the word.
 	    $_ = join '', $w1, splice(@reset), $_;
 	    $room += $l;
+	    last;
 	}
     }
 
@@ -1276,7 +1320,10 @@ and retunrs empty string for zero width.
 Option B<boundary> takes C<word> and C<space> as a valid value.  These
 prohibit to fold a line in the middle of a word in Latin, Greek,
 Cyrillic and Hangul scripts.  Value C<word> means a sequence of
-alpha-numeric characters, and C<space> means a sequence of any
+alpha-numeric characters, with a period between them (C<3.1415>,
+C<foo.txt>), a comma or a colon between digits (C<1,234>, C<12:30>), and
+an apostrophe between letters (C<that's>), unless it is too long for a
+line, and C<space> means a sequence of any
 characters other than spaces, wide characters and halfwidth kana.
 No-break spaces are part of the sequence.
 
