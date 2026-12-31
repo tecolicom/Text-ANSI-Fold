@@ -6,8 +6,7 @@ use Test::More;
 use Text::ANSI::Fold qw(:constants);
 
 # boundary => 'word': a period between word characters, a comma or a
-# colon between digits, and an apostrophe between letters, are inside a
-# word.
+# colon between digits, and an apostrophe, are inside a word.
 
 my $fold = Text::ANSI::Fold->new(
     boundary  => 'word',
@@ -39,6 +38,9 @@ for my $q ("'", '’') {
 	if $q eq '’';
 }
 
+is(chops("in 1990's", 8)->[0], 'in ', 'apostrophe after a digit');
+is(chops("is 1’234’567 yes", $_)->[0], 'is ', "1’234’567: $_") for 10, 11;
+
 # not inside a word
 is(chops('it is so. Next', 8)->[0],  'it is so. ', 'period before a space: run-in');
 is(chops('it is 3.', 7)->[0],        'it is 3.',   'period at the end');
@@ -49,7 +51,6 @@ is(chops('it is 3..5', 7)->[0],      'it is 3..',  'two periods');
 is(chops('and .5678 is', 7)->[0],    'and .',      'period after a space');
 
 is(chops('see note:it', 9)->[0],     'see note:',  'colon between letters');
-is(chops("in 1990's", 8)->[0],      "in 1990'",  'apostrophe after a digit');
 
 # too long for a line: divided as without the marks
 is_deeply(chops('v 1,2,3,4,5,6,7,8,9', 7), [ 'v 1,2,3,', '4,5,6,7,', '8,9' ],

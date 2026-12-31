@@ -48,14 +48,15 @@ sub ansi_fold {
 }
 ######################################################################
 
-# \p{Hangul} is Script_Extensions, which takes CJK punctuation as well
-our $alphanum_re    = qr{ [_\d\p{Latin}\p{Greek}\p{Cyrillic}\p{sc=Hangul}] }x;
-# Marks inside a word with boundary => 'word': 3.1415, foo.txt, 1,234,
-# 12:30, that's
-my  $mark_re        = qr{ [.,:'\x{2019}] }x;
-my  $infix_re       = qr{ (?<=$alphanum_re) \. (?=$alphanum_re)
+our $alphanum_re    = qr{ \p{Text::ANSI::Fold::IsWordCharacter} }x;
+# Marks inside a word with boundary => 'word': 3.1415, foo.txt, that's,
+# 1,234, 12:30, and the middle dot of Catalan
+my  $mark_re        = qr{ [.,:'\x{2019}\x{b7}] }x;
+my  $infix_re       = qr{ (?<=$alphanum_re) [.'\x{2019}] (?=$alphanum_re)
 			| (?<=\d) [,:] (?=\d)
-			| (?<=(?!\d)$alphanum_re) ['\x{2019}] (?=(?!\d)$alphanum_re) }x;
+			| (?<=\p{Latin}) \x{b7} (?=\p{Latin}) }x;
+# No-break spaces: the characters on both sides stay together
+my  $glue_re        = qr{ [\x{a0}\x{2007}\x{202f}\x{2060}] }x;
 our $nonbreaking_re = qr{ \p{IsNonBreaking} }x;
 our $reset_re       = qr{ \e \[ [0;]* m }x;
 our $color_re       = qr{ \e \[ [\d:;]* m }xa;
@@ -91,6 +92,29 @@ use constant SGR_RESET  => "\e[m";
 use constant OSC8_RESET => "\e]8;;\e\\";
 
 sub pwidth { vwidth $_[0] =~ s/\X\cH{1,2}//gr =~ s/${ctrl_string_re}|${csi_re}//gr }
+
+# Characters of a word with boundary => 'word': letters, marks and digits,
+# but those of the scripts written without spaces between words.
+sub IsWordCharacter {
+    return <<"END" =~ s/\h*#.*//gr;
++utf8::L
++utf8::M
++200C                                  # ZERO WIDTH NON-JOINER (Persian)
++200D                                  # ZERO WIDTH JOINER
++055A\t055F                            # Armenian marks, put in a word
++05F3\t05F4                            # Hebrew geresh and gershayim
+-utf8::East_Asian_Width=Wide
+-utf8::East_Asian_Width=FullWidth
+-utf8::East_Asian_Width=HalfWidth      # halfwidth kana
+-utf8::Line_Break=Complex_Context      # Thai, Lao, Khmer, Myanmar ...
++005F
++utf8::Nd
++utf8::Latin
++utf8::Greek
++utf8::Cyrillic
++utf8::Script=Hangul                   # Hangul takes CJK punctuation as well
+END
+}
 
 # Characters between which a line is not folded with boundary => 'space'.
 # Comments are removed because perlunicode does not define them.
@@ -316,21 +340,26 @@ sub word_regex {
 }
 
 # For each value of boundary, what to take as a word, in order; and the
-# first one of "word" with a mark at the folding point: at the head of the
-# next string, or at the end of the last one
+# first one of "word" with a mark, or a character next to a no-break
+# space, at the folding point: at the head of the next string, or at the
+# end of the last one
 my(%word_re, %mark_re);
 {
     my $word  = qr/ $alphanum_re \cH ? /x;
     my $space = qr/ $nonbreaking_re \cH ? /x;
-    my $infix = qr/ $word | $infix_re /x;
+    # any character next to a no-break space
+    my $any   = qr/ [^\s\p{Cc}] \p{M}* /x;
+    my $glued = qr/ $glue_re | $any (?= $glue_re ) | (?<= $glue_re ) $any /x;
+    my $infix = qr/ $word | $infix_re | $glued /x;
+    my $start = qr/ $word | $glued /x;
     %word_re = (
-	word  => [ word_regex($word,  $infix, $infix),
+	word  => [ word_regex($start, $infix, $infix),
 		   word_regex($word,  $word,  $word) ],
 	space => [ word_regex($space, $space, $space) ],
     );
     %mark_re = (
-	next  => word_regex($word, qr/ $infix | \A $mark_re /x, $infix),
-	last  => word_regex($word, $infix, qr/ $infix | $mark_re \z /x),
+	next  => word_regex($start, qr/ $infix | \A $any /x, $infix),
+	last  => word_regex(qr/ $start | $any \z /x, $infix, qr/ $infix | $any \z /x),
     );
 }
 
@@ -613,9 +642,15 @@ sub fold {
     ##
     my @word = $eol ne '' ? () : @{ $word_re{$opt->{boundary} // ''} // [] };
     if (@word > 1) {
-	# A mark at the folding point has the character on its other side
-	# in the other string.
-	if (/\A$mark_re/ and (substr($folded, -1) . substr($_, 0, 2)) =~ $infix_re) {
+	# A mark or a no-break space at the folding point has the
+	# character on its other side in the other string.
+	if ($folded =~ /$glue_re\z/) {
+	    $word[0] = $mark_re{next};
+	}
+	elsif (/\A$glue_re/) {
+	    $word[0] = $mark_re{last};
+	}
+	elsif (/\A$mark_re/ and (substr($folded, -1) . substr($_, 0, 2)) =~ $infix_re) {
 	    $word[0] = $mark_re{next};
 	}
 	elsif ($folded =~ /$mark_re\z/ and (substr($folded, -2) . substr($_, 0, 1)) =~ $infix_re) {
@@ -650,7 +685,8 @@ sub fold {
 			    (?: ($prohibition_re{end}) (?: \cH{1,2} \g{-1})* )+
 			  ) \z
 			}xp
-	    and ${^PREMATCH} ne '' and pwidth(${^PREMATCH}) > $head_width
+	    and ${^PREMATCH} ne '' and ${^PREMATCH} !~ /$glue_re\z/
+	    and pwidth(${^PREMATCH}) > $head_width
 	    and (my $w = pwidth $+{runout}) <= $opt->{runout}) {
 
 	    # The reset goes with the characters, and so do the colors just
@@ -1318,12 +1354,16 @@ and retunrs empty string for zero width.
 =item B<boundary> => C<word> | C<space>
 
 Option B<boundary> takes C<word> and C<space> as a valid value.  These
-prohibit to fold a line in the middle of a word in Latin, Greek,
-Cyrillic and Hangul scripts.  Value C<word> means a sequence of
-alpha-numeric characters, with a period between them (C<3.1415>,
-C<foo.txt>), a comma or a colon between digits (C<1,234>, C<12:30>), and
-an apostrophe between letters (C<that's>), unless it is too long for a
-line, and C<space> means a sequence of any
+prohibit to fold a line in the middle of a word.
+
+Value C<word> means a sequence of letters and digits of any script,
+but those written without spaces between words, as Chinese, Japanese and
+Thai.  These are part of the word as well, unless it is too long for a
+line: a period or an apostrophe between them (C<3.1415>, C<foo.txt>,
+C<that's>), a comma or a colon between digits (C<1,234>, C<12:30>), and a
+no-break space with the characters on both sides of it.
+
+Value C<space> means a sequence of any
 characters other than spaces, wide characters and halfwidth kana.
 No-break spaces are part of the sequence.
 

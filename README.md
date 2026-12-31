@@ -328,12 +328,16 @@ function as well as **new** and **configure** method.
 - **boundary** => `word` | `space`
 
     Option **boundary** takes `word` and `space` as a valid value.  These
-    prohibit to fold a line in the middle of a word in Latin, Greek,
-    Cyrillic and Hangul scripts.  Value `word` means a sequence of
-    alpha-numeric characters, with a period between them (`3.1415`,
-    `foo.txt`), a comma or a colon between digits (`1,234`, `12:30`), and
-    an apostrophe between letters (`that's`), unless it is too long for a
-    line, and `space` means a sequence of any
+    prohibit to fold a line in the middle of a word.
+
+    Value `word` means a sequence of letters and digits of any script,
+    but those written without spaces between words, as Chinese, Japanese and
+    Thai.  These are part of the word as well, unless it is too long for a
+    line: a period or an apostrophe between them (`3.1415`, `foo.txt`,
+    `that's`), a comma or a colon between digits (`1,234`, `12:30`), and a
+    no-break space with the characters on both sides of it.
+
+    Value `space` means a sequence of any
     characters other than spaces, wide characters and halfwidth kana.
     No-break spaces are part of the sequence.
 
