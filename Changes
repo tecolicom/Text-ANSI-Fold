@@ -2,6 +2,24 @@ Revision history for Perl extension Text-ANSI-Fold
 
 {{$NEXT}}
 
+2.47 2026-12-31T04:33:18Z
+
+    - With boundary => 'word', a period between word characters (3.1415,
+      foo.txt, that's: an apostrophe too), and a comma or a colon between
+      digits (1,234, 12:30) are inside a word, and a line is not folded
+      there, unless the word is too long for a line.
+
+    - With boundary => 'word', letters of all scripts are taken as a word,
+      but those written without spaces between words, as Thai.  They were
+      only Latin, Greek, Cyrillic and Hangul, and a word in Arabic, Hebrew,
+      Hindi, Armenian and others was divided anywhere.
+
+    - With boundary => 'word', a line is not folded before or after a
+      no-break space, as in French before ! and inside « ».
+
+    - Fix the tornwide => 'left' option, which could take the run-in
+      characters from the next column.
+
 2.46 2026-12-22T10:22:22Z
 
     - Add the tornwide option, which tells what to do with a wide
