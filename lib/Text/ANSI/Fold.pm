@@ -80,6 +80,7 @@ our $osc_re          = qr{
     (?: \e\\ | \x9c | \a )		  # st: string terminator
 }x;
 
+my  $osc8_end_re     = qr{ (?: \e\] | \x9d ) 8;[^;]*; (?: \e\\ | \x9c | \a ) }x;
 our $ctrl_string_re  = qr{
     # the control strings of ECMA-48 (5.6): DCS (8.3.27), OSC (8.3.89),
     # SOS (8.3.128), PM (8.3.94) and APC (8.3.2)
@@ -729,6 +730,12 @@ sub fold {
 	    $folded .= join '', @runin;
 	    # colors with no visible text after them stay on this line
 	    $folded .= $1 if s/\A((?:${color_re}|${reset_re})++)\z//;
+	    # and so does the end of a link
+	    if (defined $osc8_link and
+		s/\A((?:${color_re}|${reset_re}|${osc8_end_re})++)\z//) {
+		$folded .= $1;
+		undef $osc8_link;
+	    }
 	}
     }
 

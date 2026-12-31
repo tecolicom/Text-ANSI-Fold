@@ -226,4 +226,23 @@ sub osc8_link  { osc8_start($_[0]) . $_[1] . osc8_end() }
     is($visible, "- [tecolicom on GitHub]", "osc8 narrow linebreak: visible text preserved");
 }
 
+{
+    # The end of a link after a character taken by run-in stays on the
+    # line, and does not make a line of its own.
+    my $f = Text::ANSI::Fold->new(
+        width => 3, linebreak => LINEBREAK_ALL, runin => 4, runout => 4,
+    );
+    my($open, $close) = ("\e]8;;http://x\e\\", "\e]8;;\e\\");
+    my $chops = sub { [ $f->text(join '', @_)->chops ] };
+
+    is_deeply($chops->($open, "abc:", $close), [ "${open}abc:${close}" ],
+              "osc8 run-in: end of link");
+    is_deeply($chops->($open, "\e[3mabc:", $close, "\e[m"),
+              [ "${open}\e[3mabc:${close}\e[m\e[m" ],
+              "osc8 run-in: end of link and color");
+    is_deeply($chops->($open, "abc:", $close, "d"),
+              [ "${open}abc:${close}", "${open}${close}d" ],
+              "osc8 run-in: text after the link");
+}
+
 done_testing;
