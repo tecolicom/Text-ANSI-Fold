@@ -83,4 +83,26 @@ is(folded($_, width => 26), bd("「吾輩は猫である。」「（名"), "[4]b
 	      "run-in: color with text after it goes to the next line");
 }
 
+{
+    # An erase line after a character taken by run-in is discarded as in
+    # the text: one after the reset stays.
+    my $chops = sub {
+	my($discard, $end) = @_;
+	[ Text::ANSI::Fold->new(
+	      width => 3, linebreak => LINEBREAK_RUNIN, runin => 2,
+	      discard => $discard,
+	  )->text("\e[41mabc:$end")->chops ];
+    };
+    for ([ "\e[K\e[m",       "\e[m"       ],
+	 [ "\e[m\e[K",       "\e[m\e[K"   ],
+	 [ "\e[K\e[m\e[K",   "\e[m\e[K"   ]) {
+	my($end, $left) = @$_;
+	my $name = $end =~ s/\e/ESC/gr;
+	is_deeply($chops->([ 'EL' ], $end), [ "\e[41mabc:$left" ],
+		  "run-in: discard EL: $name");
+	is_deeply($chops->([], $end), [ "\e[41mabc:$end" ],
+		  "run-in: keep EL: $name");
+    }
+}
+
 done_testing;

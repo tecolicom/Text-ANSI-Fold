@@ -725,6 +725,8 @@ sub fold {
 	    $room -= $w;
 	    push @runin, ${^MATCH};
 	    $_ = ${^POSTMATCH};
+	    # an erase line is discarded as in the text
+	    $runin[-1] =~ s/$erase_re+(?=$reset_re)// if $opt->{discard}->{EL};
 	}
 	if (@runin) {
 	    $folded .= join '', @runin;
