@@ -2,6 +2,16 @@ Revision history for Perl extension Text-ANSI-Fold
 
 {{$NEXT}}
 
+2.48 2027-01-02T07:33:19Z
+
+    - Fix run-in, which left the end of a link (OSC 8) alone on the next
+      line, with no visible text, when it came after the last character of
+      the text.  It is on the line of that character now, as colors are.
+
+    - With discard => [ 'EL' ], discard also an erase line sequence after
+      a run-in character.  It was left with the background color on, and
+      painted the rest of the screen.
+
 2.47 2026-12-31T04:33:18Z
 
     - With boundary => 'word', a period between word characters (3.1415,
